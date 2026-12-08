@@ -3,9 +3,11 @@ package codechat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -78,6 +80,33 @@ func (c *Client) FetchInstance(ctx context.Context) (*FetchInstanceResponse, err
 	}
 	jr, _, err := c.do(req)
 	if err != nil {
+		var apiError *APIError
+		if errors.As(err, &apiError) && apiError.StatusCode == http.StatusBadRequest {
+			var body struct {
+				Message  json.RawMessage `json:"message"`
+				Response struct {
+					Message json.RawMessage `json:"message"`
+				} `json:"response"`
+			}
+			if json.Unmarshal([]byte(apiError.Body), &body) == nil {
+				if len(body.Message) == 0 {
+					body.Message = body.Response.Message
+				}
+				var messages []string
+				var message string
+				if json.Unmarshal(body.Message, &message) == nil {
+					messages = []string{message}
+				} else {
+					_ = json.Unmarshal(body.Message, &messages)
+				}
+				if len(messages) == 1 {
+					message = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(messages[0])), "the ")
+					if message == "instance does not exist or is not connected" {
+						return &FetchInstanceResponse{Name: c.instance, ConnectionStatus: "NOT_CONNECTED"}, nil
+					}
+				}
+			}
+		}
 		return nil, err
 	}
 	var resp FetchInstanceResponse
