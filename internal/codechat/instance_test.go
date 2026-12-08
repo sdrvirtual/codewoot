@@ -1,10 +1,53 @@
 package codechat
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
+
+func TestFetchInstance_KnownDisconnectedDoesNotHideProviderErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		status       int
+		body         string
+		disconnected bool
+	}{
+		{"absent", 400, `{"message":"instance does not exist or is not connected"}`, true},
+		{"absent-array", 400, `{"message":["The instance does not exist or is not connected"]}`, true},
+		{"absent-response", 400, `{"status":400,"response":{"message":["The instance does not exist or is not connected"]}}`, true},
+		{"auth", 401, `{"message":"instance does not exist or is not connected"}`, false},
+		{"forbidden", 403, `{"message":"invalid token"}`, false},
+		{"unavailable", 503, `{"message":"instance does not exist or is not connected"}`, false},
+		{"other400", 400, `{"message":"invalid token"}`, false},
+		{"malformed", 400, `not-json`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer ts.Close()
+			client, err := New(ts.URL, "fixture", WithInstanceToken("fixture", "fixture-instance"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			response, err := client.FetchInstance(t.Context())
+			if tc.disconnected {
+				if err != nil || response.ConnectionStatus != "NOT_CONNECTED" {
+					t.Fatalf("response=%v err=%v", response, err)
+				}
+			} else {
+				var apiError *APIError
+				if !errors.As(err, &apiError) || apiError.StatusCode != tc.status {
+					t.Fatalf("expected preserved provider error, got %v", err)
+				}
+			}
+		})
+	}
+}
 
 func TestDeleteInstanceByName_UsesFetchedInstanceToken(t *testing.T) {
 	var deleteAuth string
