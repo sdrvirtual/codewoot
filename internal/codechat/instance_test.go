@@ -17,6 +17,8 @@ func TestFetchInstance_KnownDisconnectedDoesNotHideProviderErrors(t *testing.T) 
 		{"absent", 400, `{"message":"instance does not exist or is not connected"}`, true},
 		{"absent-array", 400, `{"message":["The instance does not exist or is not connected"]}`, true},
 		{"absent-response", 400, `{"status":400,"response":{"message":["The instance does not exist or is not connected"]}}`, true},
+		{"absent-real-instance", 400, `{"status":400,"error":"Bad Request","message":["The \"fixture-instance\" instance does not exist or is not connected"]}`, true},
+		{"other-instance", 400, `{"message":["The \"another-instance\" instance does not exist or is not connected"]}`, false},
 		{"auth", 401, `{"message":"instance does not exist or is not connected"}`, false},
 		{"forbidden", 403, `{"message":"invalid token"}`, false},
 		{"unavailable", 503, `{"message":"instance does not exist or is not connected"}`, false},

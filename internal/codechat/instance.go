@@ -101,7 +101,8 @@ func (c *Client) FetchInstance(ctx context.Context) (*FetchInstanceResponse, err
 				}
 				if len(messages) == 1 {
 					message = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(messages[0])), "the ")
-					if message == "instance does not exist or is not connected" {
+					quotedInstanceMessage := fmt.Sprintf("The %q instance does not exist or is not connected", c.instance)
+					if message == "instance does not exist or is not connected" || strings.TrimSpace(messages[0]) == quotedInstanceMessage {
 						return &FetchInstanceResponse{Name: c.instance, ConnectionStatus: "NOT_CONNECTED"}, nil
 					}
 				}
